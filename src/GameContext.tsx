@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
 import { GameState, Order, MadeDrink, OrderResult, Page, Topping, DailyRecord } from './types';
-import { DEFAULT_STATE, SHOP_UPGRADES } from './constants';
+import { DEFAULT_STATE, SHOP_UPGRADES, getToppingMaxStock, NEW_TOPPING_BONUS_STOCK } from './constants';
 import { generateDayOrders, evaluateDrink, isOrderExpired } from './gameLogic';
 
 const STORAGE_KEY = 'bubble_tea_shop_save';
@@ -10,7 +10,19 @@ function loadState(): GameState {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as GameState;
-      return { ...DEFAULT_STATE, ...parsed };
+      const merged = { ...DEFAULT_STATE, ...parsed };
+      if (!merged.toppingStock) {
+        const maxStock = getToppingMaxStock(merged.shopLevel);
+        merged.toppingStock = {
+          '珍珠': merged.unlockedToppings.includes('珍珠') ? maxStock : 0,
+          '椰果': merged.unlockedToppings.includes('椰果') ? maxStock : 0,
+          '布丁': merged.unlockedToppings.includes('布丁') ? maxStock : 0,
+          '仙草': merged.unlockedToppings.includes('仙草') ? maxStock : 0,
+          '芋圆': merged.unlockedToppings.includes('芋圆') ? maxStock : 0,
+          '红豆': merged.unlockedToppings.includes('红豆') ? maxStock : 0,
+        };
+      }
+      return merged;
     }
   } catch {}
   return { ...DEFAULT_STATE };
@@ -77,15 +89,21 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   const startNewDay = useCallback(() => {
     setState(prev => {
       const orders = generateDayOrders(prev.unlockedToppings, prev.day);
+      const maxStock = getToppingMaxStock(prev.shopLevel);
+      const newStock = { ...prev.toppingStock };
+      for (const topping of prev.unlockedToppings) {
+        newStock[topping] = maxStock;
+      }
       return {
         ...prev,
         currentOrders: orders,
         ordersCompletedToday: 0,
         dailyRevenue: 0,
+        toppingStock: newStock,
         lastPlayTime: Date.now(),
       };
     });
-    showToast('新的一天开始了！');
+    showToast('新的一天开始了！配料已补货');
     setPage('shop');
   }, [showToast]);
 
@@ -108,6 +126,13 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       const newRevenue = prev.dailyRevenue + result.totalReward;
       const newGold = prev.gold + result.totalReward;
 
+      const newStock = { ...prev.toppingStock };
+      for (const t of drink.toppings) {
+        if (newStock[t] > 0) {
+          newStock[t] -= 1;
+        }
+      }
+
       // Keep last 20 reviews
       const newReviews = [result, ...prev.reviews].slice(0, 20);
 
@@ -118,6 +143,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         ordersCompletedToday: completed,
         dailyRevenue: newRevenue,
         totalEarned: prev.totalEarned + result.totalReward,
+        toppingStock: newStock,
         reviews: newReviews,
         lastPlayTime: Date.now(),
       };
@@ -158,15 +184,20 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       showToast('已经拥有这个配料了');
       return false;
     }
+    const maxStock = getToppingMaxStock(state.shopLevel);
     setState(prev => ({
       ...prev,
       gold: prev.gold - cost,
       unlockedToppings: [...prev.unlockedToppings, topping],
+      toppingStock: {
+        ...prev.toppingStock,
+        [topping]: maxStock + NEW_TOPPING_BONUS_STOCK,
+      },
     }));
     flashGold();
-    showToast(`解锁了「${topping}」！`);
+    showToast(`解锁了「${topping}」！获得 ${maxStock + NEW_TOPPING_BONUS_STOCK} 份初始库存`);
     return true;
-  }, [state.gold, state.unlockedToppings, showToast, flashGold]);
+  }, [state.gold, state.unlockedToppings, state.shopLevel, showToast, flashGold]);
 
   const upgradeShop = useCallback((): boolean => {
     const nextLevel = state.shopLevel + 1;
@@ -179,13 +210,23 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       showToast('金币不足！');
       return false;
     }
-    setState(prev => ({
-      ...prev,
-      gold: prev.gold - upgrade.cost,
-      shopLevel: nextLevel,
-    }));
+    const newMaxStock = getToppingMaxStock(nextLevel);
+    setState(prev => {
+      const newStock = { ...prev.toppingStock };
+      for (const topping of prev.unlockedToppings) {
+        if (newStock[topping] < newMaxStock) {
+          newStock[topping] = newMaxStock;
+        }
+      }
+      return {
+        ...prev,
+        gold: prev.gold - upgrade.cost,
+        shopLevel: nextLevel,
+        toppingStock: newStock,
+      };
+    });
     flashGold();
-    showToast(`店铺升级为「${upgrade.name}」！`);
+    showToast(`店铺升级为「${upgrade.name}」！配料库存上限提升至 ${newMaxStock}，已补货`);
     return true;
   }, [state.gold, state.shopLevel, showToast, flashGold]);
 

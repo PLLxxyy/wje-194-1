@@ -1,6 +1,6 @@
 import React from 'react';
 import { useGame } from '../GameContext';
-import { ALL_TOPPINGS, SHOP_UPGRADES } from '../constants';
+import { ALL_TOPPINGS, SHOP_UPGRADES, getToppingMaxStock, NEW_TOPPING_BONUS_STOCK } from '../constants';
 
 export default function UpgradeShop() {
   const { state, buyTopping, upgradeShop } = useGame();
@@ -24,6 +24,7 @@ export default function UpgradeShop() {
             const isCurrent = upgrade.level === state.shopLevel;
             const isOwned = upgrade.level <= state.shopLevel;
             const isNext = upgrade.level === state.shopLevel + 1;
+            const maxStock = getToppingMaxStock(upgrade.level);
 
             return (
               <div key={upgrade.level} className={`shop-item ${isOwned ? 'owned' : ''}`}>
@@ -35,6 +36,9 @@ export default function UpgradeShop() {
                   <div className="shop-item-desc">
                     {upgrade.desc}
                     {upgrade.bonus > 0 && ` (小费+${Math.round(upgrade.bonus * 100)}%)`}
+                    <div style={{ fontSize: 12, color: '#666', marginTop: 4 }}>
+                      配料库存上限: {maxStock} 份/天
+                    </div>
                   </div>
                 </div>
                 {isOwned ? (
@@ -63,11 +67,24 @@ export default function UpgradeShop() {
         <div className="shop-section">
           {ALL_TOPPINGS.map(({ name, cost, desc }) => {
             const owned = state.unlockedToppings.includes(name);
+            const stock = state.toppingStock[name] ?? 0;
+            const currentMaxStock = getToppingMaxStock(state.shopLevel);
             return (
               <div key={name} className={`shop-item ${owned ? 'owned' : ''}`}>
                 <div className="shop-item-info">
                   <div className="shop-item-name">{name} {owned ? '✓' : ''}</div>
-                  <div className="shop-item-desc">{desc}</div>
+                  <div className="shop-item-desc">
+                    {desc}
+                    {owned ? (
+                      <div style={{ fontSize: 12, color: '#666', marginTop: 4 }}>
+                        今日库存: {stock} / {currentMaxStock}
+                      </div>
+                    ) : (
+                      <div style={{ fontSize: 12, color: '#2196f3', marginTop: 4 }}>
+                        解锁即送 {currentMaxStock + NEW_TOPPING_BONUS_STOCK} 份初始库存
+                      </div>
+                    )}
+                  </div>
                 </div>
                 {!owned && (
                   <button

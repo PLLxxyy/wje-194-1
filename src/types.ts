@@ -1,6 +1,8 @@
 export type TeaBase = '红茶' | '绿茶' | '乌龙';
 export type Topping = '珍珠' | '椰果' | '布丁' | '仙草' | '芋圆' | '红豆';
 
+export type ToppingStock = Record<Topping, number>;
+
 export interface Order {
   id: string;
   customerName: string;
@@ -45,6 +47,7 @@ export interface GameState {
   totalEarned: number;
   shopLevel: number;          // 1-5
   unlockedToppings: Topping[];
+  toppingStock: ToppingStock;
   currentOrders: Order[];
   history: DailyRecord[];
   reviews: OrderResult[];

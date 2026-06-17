@@ -1,4 +1,4 @@
-import { TeaBase, Topping, GameState } from './types';
+import { TeaBase, Topping, GameState, ToppingStock } from './types';
 
 export const TEA_BASES: TeaBase[] = ['红茶', '绿茶', '乌龙'];
 
@@ -52,6 +52,7 @@ export const DEFAULT_STATE: GameState = {
   totalEarned: 50,
   shopLevel: 1,
   unlockedToppings: ['珍珠'],
+  toppingStock: createDefaultStock(),
   currentOrders: [],
   history: [],
   reviews: [],
@@ -60,3 +61,22 @@ export const DEFAULT_STATE: GameState = {
 
 export const ORDERS_PER_DAY = 6;
 export const MAX_ORDERS_VISIBLE = 4;
+
+export const BASE_TOPPING_STOCK = 10;
+export const NEW_TOPPING_BONUS_STOCK = 5;
+export const SHOP_LEVEL_STOCK_BONUS = 2;
+
+export function getToppingMaxStock(shopLevel: number): number {
+  return BASE_TOPPING_STOCK + (shopLevel - 1) * SHOP_LEVEL_STOCK_BONUS;
+}
+
+function createDefaultStock(): ToppingStock {
+  return {
+    '珍珠': BASE_TOPPING_STOCK,
+    '椰果': 0,
+    '布丁': 0,
+    '仙草': 0,
+    '芋圆': 0,
+    '红豆': 0,
+  };
+}

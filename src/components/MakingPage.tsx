@@ -111,13 +111,20 @@ export default function MakingPage() {
           {ALL_TOPPINGS.map(({ name }) => {
             const unlocked = state.unlockedToppings.includes(name);
             const selected = toppings.includes(name);
+            const stock = state.toppingStock[name] ?? 0;
+            const outOfStock = unlocked && stock <= 0;
             return (
               <div
                 key={name}
-                className={`option-btn ${selected ? 'selected' : ''} ${!unlocked ? 'locked' : ''}`}
-                onClick={() => unlocked && toggleTopping(name)}
+                className={`option-btn ${selected ? 'selected' : ''} ${!unlocked ? 'locked' : ''} ${outOfStock ? 'locked' : ''}`}
+                onClick={() => unlocked && !outOfStock && toggleTopping(name)}
               >
                 {name}
+                {unlocked && (
+                  <span style={{ marginLeft: 6, fontSize: 11, color: outOfStock ? '#f44336' : '#888' }}>
+                    ({stock})
+                  </span>
+                )}
               </div>
             );
           })}
